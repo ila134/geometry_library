@@ -1,0 +1,230 @@
+import math
+import unittest
+from abc import ABC, abstractmethod
+from typing import List, Union
+
+class Shape(ABC):
+    """Абстрактный базовый класс для всех фигур"""
+    
+    @abstractmethod
+    def calculate_area(self) -> float:
+        """Вычисляет площадь фигуры"""
+        pass
+    
+    @abstractmethod
+    def __str__(self) -> str:
+        """Строковое представление фигуры"""
+        pass
+
+class Circle(Shape):
+    """Класс для представления круга"""
+    
+    def __init__(self, radius: float):
+        if radius <= 0:
+            raise ValueError("Радиус должен быть положительным числом")
+        self.radius = radius
+    
+    def calculate_area(self) -> float:
+        return math.pi * self.radius ** 2
+    
+    def __str__(self) -> str:
+        return f"Circle(radius={self.radius})"
+
+class Triangle(Shape):
+    """Класс для представления треугольника"""
+    
+    def __init__(self, side_a: float, side_b: float, side_c: float):
+        if not all(side > 0 for side in [side_a, side_b, side_c]):
+            raise ValueError("Все стороны треугольника должны быть положительными числами")
+        
+        if not self._is_valid_triangle(side_a, side_b, side_c):
+            raise ValueError("Треугольник с такими сторонами не существует")
+        
+        self.side_a = side_a
+        self.side_b = side_b
+        self.side_c = side_c
+    
+    def calculate_area(self) -> float:
+        # Формула Герона
+        s = (self.side_a + self.side_b + self.side_c) / 2
+        return math.sqrt(s * (s - self.side_a) * (s - self.side_b) * (s - self.side_c))
+    
+    def is_right_triangle(self, tolerance: float = 1e-10) -> bool:
+        """Проверяет, является ли треугольник прямоугольным"""
+        sides = sorted([self.side_a, self.side_b, self.side_c])
+        # Теорема Пифагора: a² + b² = c²
+        return abs(sides[0]**2 + sides[1]**2 - sides[2]**2) < tolerance
+    
+    def _is_valid_triangle(self, a: float, b: float, c: float) -> bool:
+        """Проверяет, может ли треугольник существовать с данными сторонами"""
+        return (a + b > c) and (a + c > b) and (b + c > a)
+    
+    def __str__(self) -> str:
+        return f"Triangle(sides={self.side_a}, {self.side_b}, {self.side_c})"
+
+class Rectangle(Shape):
+    """Пример добавления новой фигуры - прямоугольника"""
+    
+    def __init__(self, width: float, height: float):
+        if width <= 0 or height <= 0:
+            raise ValueError("Ширина и высота должны быть положительными числами")
+        self.width = width
+        self.height = height
+    
+    def calculate_area(self) -> float:
+        return self.width * self.height
+    
+    def __str__(self) -> str:
+        return f"Rectangle(width={self.width}, height={self.height})"
+
+class GeometryCalculator:
+    """Калькулятор для работы с различными фигурами"""
+    
+    @staticmethod
+    def calculate_area(shape: Shape) -> float:
+        """Вычисляет площадь фигуры без знания её типа в compile-time"""
+        return shape.calculate_area()
+    
+    @staticmethod
+    def calculate_areas(shapes: List[Shape]) -> List[float]:
+        """Вычисляет площади для списка фигур"""
+        return [shape.calculate_area() for shape in shapes]
+    
+    @staticmethod
+    def create_circle(radius: float) -> Circle:
+        """Фабричный метод для создания круга"""
+        return Circle(radius)
+    
+    @staticmethod
+    def create_triangle(side_a: float, side_b: float, side_c: float) -> Triangle:
+        """Фабричный метод для создания треугольника"""
+        return Triangle(side_a, side_b, side_c)
+
+# Юнит-тесты
+class TestCircle(unittest.TestCase):
+    def test_circle_area(self):
+        circle = Circle(5)
+        expected_area = math.pi * 25
+        self.assertAlmostEqual(circle.calculate_area(), expected_area, places=10)
+    
+    def test_circle_negative_radius(self):
+        with self.assertRaises(ValueError):
+            Circle(-1)
+    
+    def test_circle_zero_radius(self):
+        with self.assertRaises(ValueError):
+            Circle(0)
+    
+    def test_circle_string_representation(self):
+        circle = Circle(3)
+        self.assertEqual(str(circle), "Circle(radius=3)")
+
+class TestTriangle(unittest.TestCase):
+    def test_triangle_area(self):
+        triangle = Triangle(3, 4, 5)
+        expected_area = 6.0
+        self.assertAlmostEqual(triangle.calculate_area(), expected_area, places=10)
+    
+    def test_triangle_right_angle(self):
+        triangle = Triangle(3, 4, 5)
+        self.assertTrue(triangle.is_right_triangle())
+    
+    def test_triangle_not_right_angle(self):
+        triangle = Triangle(3, 4, 6)
+        self.assertFalse(triangle.is_right_triangle())
+    
+    def test_triangle_invalid_sides(self):
+        with self.assertRaises(ValueError):
+            Triangle(1, 1, 3)
+    
+    def test_triangle_negative_sides(self):
+        with self.assertRaises(ValueError):
+            Triangle(-1, 2, 3)
+    
+    def test_triangle_string_representation(self):
+        triangle = Triangle(3, 4, 5)
+        self.assertEqual(str(triangle), "Triangle(sides=3, 4, 5)")
+
+class TestGeometryCalculator(unittest.TestCase):
+    def test_calculate_area_without_knowing_type(self):
+        circle = Circle(2)
+        triangle = Triangle(3, 4, 5)
+        
+        circle_area = GeometryCalculator.calculate_area(circle)
+        triangle_area = GeometryCalculator.calculate_area(triangle)
+        
+        expected_circle_area = math.pi * 4
+        expected_triangle_area = 6.0
+        
+        self.assertAlmostEqual(circle_area, expected_circle_area, places=10)
+        self.assertAlmostEqual(triangle_area, expected_triangle_area, places=10)
+    
+    def test_calculate_areas_list(self):
+        shapes = [Circle(1), Triangle(3, 4, 5), Circle(2)]
+        areas = GeometryCalculator.calculate_areas(shapes)
+        
+        expected_areas = [math.pi, 6.0, math.pi * 4]
+        
+        for actual, expected in zip(areas, expected_areas):
+            self.assertAlmostEqual(actual, expected, places=10)
+    
+    def test_factory_methods(self):
+        circle = GeometryCalculator.create_circle(5)
+        triangle = GeometryCalculator.create_triangle(3, 4, 5)
+        
+        self.assertIsInstance(circle, Circle)
+        self.assertIsInstance(triangle, Triangle)
+        self.assertEqual(circle.radius, 5)
+        self.assertEqual(triangle.side_a, 3)
+
+class TestRectangle(unittest.TestCase):
+    def test_rectangle_area(self):
+        rectangle = Rectangle(4, 5)
+        self.assertEqual(rectangle.calculate_area(), 20)
+    
+    def test_rectangle_negative_sides(self):
+        with self.assertRaises(ValueError):
+            Rectangle(-1, 5)
+
+# Пример использования
+def example_usage():
+    """Пример использования библиотеки"""
+    print("=== Пример использования геометрической библиотеки ===\n")
+    
+    # Создание фигур
+    circle = Circle(5)
+    triangle = Triangle(3, 4, 5)
+    rectangle = Rectangle(4, 5)
+    
+    # Вычисление площадей
+    print(f"Площадь круга: {circle.calculate_area():.2f}")
+    print(f"Площадь треугольника: {triangle.calculate_area():.2f}")
+    print(f"Площадь прямоугольника: {rectangle.calculate_area():.2f}")
+    
+    # Проверка на прямоугольный треугольник
+    print(f"\nТреугольник прямоугольный: {triangle.is_right_triangle()}")
+    
+    # Использование калькулятора без знания типа фигуры
+    print("\n--- Использование калькулятора ---")
+    shapes = [circle, triangle, rectangle]
+    for shape in shapes:
+        area = GeometryCalculator.calculate_area(shape)
+        print(f"Площадь {shape}: {area:.2f}")
+    
+    # Фабричные методы
+    print("\n--- Фабричные методы ---")
+    new_circle = GeometryCalculator.create_circle(3)
+    new_triangle = GeometryCalculator.create_triangle(5, 12, 13)
+    print(f"Создан круг: {new_circle}")
+    print(f"Создан треугольник: {new_triangle}")
+    print(f"Треугольник прямоугольный: {new_triangle.is_right_triangle()}")
+
+if __name__ == "__main__":
+    # Запуск примера использования
+    example_usage()
+    
+    print("\n" + "="*50)
+    print("Запуск юнит-тестов...")
+    
+    # Запуск тестов
+    unittest.main(argv=[''], verbosity=2, exit=False)
